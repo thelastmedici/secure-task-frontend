@@ -1,31 +1,25 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
-import { createStore, useStore, type StoreApi } from 'zustand';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { AppController } from './AppController';
+import { useAppStore } from './appStore';
 
-type AppStoreState = {
-  controller: AppController;
-  revision: number;
-};
-
-const AppStoreContext = createContext<StoreApi<AppStoreState> | null>(null);
+const AppContext = createContext<AppController | null>(null);
 
 export function AppProvider({ children, controller }: { children: ReactNode; controller: AppController }) {
-  const store = useMemo(() => createStore<AppStoreState>(() => ({ controller, revision: 0 })), [controller]);
+  useEffect(() => {
+    useAppStore.getState().setController(controller);
+    return controller.subscribe(() => useAppStore.getState().sync());
+  }, [controller]);
 
-  useEffect(() => controller.subscribe(() => {
-    store.setState((state) => ({ revision: state.revision + 1 }));
-  }), [controller, store]);
-
-  return <AppStoreContext.Provider value={store}>{children}</AppStoreContext.Provider>;
+  return <AppContext.Provider value={controller}>{children}</AppContext.Provider>;
 }
 
 export function useAppController() {
-  const store = useContext(AppStoreContext);
+  const context = useContext(AppContext);
+  useAppStore((state) => state.revision);
 
-  if (!store) {
+  if (!context) {
     throw new Error('useAppController must be used within an AppProvider');
   }
 
-  useStore(store, (state) => state.revision);
-  return useStore(store, (state) => state.controller);
+  return context;
 }
